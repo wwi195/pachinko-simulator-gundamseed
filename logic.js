@@ -1,0 +1,78 @@
+'use strict';
+
+const SPIN_RATE_OPTIONS = [14, 16, 18, 20];
+const DEFAULT_SPIN_RATE = 16;
+
+function calcSpinCost(spinRate) {
+  return 250 / spinRate;
+}
+
+// ---- 通常時: 図柄揃い・SEEDチャージ ----
+// 導出過程は docs/superpowers/specs/2026-08-29-gundamseed-spec-design.md を参照。
+
+const P_ZUGAR = 1 / 399.9;
+// 実機公表値そのもの（表示用の参考値）。図柄揃い+SEEDチャージ昇格を含む「初当たり」
+// 全体の確率。スピン判定には使わない。
+const P_TOTAL = 1 / 349.9;
+const P_CHARGE = P_TOTAL - P_ZUGAR;
+const CHARGE_UPGRADE_RATE = (0.001 * P_TOTAL) / P_CHARGE;
+
+function spinNormal() {
+  const r = Math.random();
+  if (r < P_ZUGAR) return 'zugar';
+  if (r < P_ZUGAR + P_CHARGE) return 'charge';
+  return 'miss';
+}
+
+// balls=表示出玉（画面表示用）、actual=実質獲得出玉（収支計上用、表示出玉の14/15）。
+// weight=実装上のスピン判定に使う確率（合計1.0）。displayPercent=実機公表値そのもの
+// （51.6/48.3、合計99.9のまま。画面表示用、正規化しない）。
+const ZUGAR_TYPES = {
+  climax: { weight: 0.516, balls: 1500, actual: 1400, entersRush: true,  displayPercent: 51.6 },
+  normal: { weight: 0.484, balls: 1500, actual: 1400, entersRush: false, displayPercent: 48.3 },
+};
+const ZUGAR_TYPE_ORDER = ['climax', 'normal'];
+
+function rollZugarType() {
+  const r = Math.random();
+  let cumulative = 0;
+  for (const key of ZUGAR_TYPE_ORDER) {
+    cumulative += ZUGAR_TYPES[key].weight;
+    if (r < cumulative) return key;
+  }
+  return ZUGAR_TYPE_ORDER[ZUGAR_TYPE_ORDER.length - 1];
+}
+
+function rollChargeUpgrade() {
+  return Math.random() < CHARGE_UPGRADE_RATE;
+}
+
+// SEEDチャージの表示出玉／実質獲得出玉（同じく14/15換算）
+const CHARGE_BALLS_PLAIN = 300;
+const CHARGE_ACTUAL_PLAIN = 280;
+const CHARGE_BALLS_UPGRADED = 1800;
+const CHARGE_ACTUAL_UPGRADED = 1680;
+// SEEDチャージ昇格（CLIMAX直撃）の実機公表値：初当たり全体(1/349.9)に対する割合
+const CHARGE_UPGRADE_DISPLAY_PERCENT = 0.1;
+
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = {
+    SPIN_RATE_OPTIONS,
+    DEFAULT_SPIN_RATE,
+    calcSpinCost,
+    P_ZUGAR,
+    P_TOTAL,
+    P_CHARGE,
+    CHARGE_UPGRADE_RATE,
+    spinNormal,
+    ZUGAR_TYPES,
+    ZUGAR_TYPE_ORDER,
+    rollZugarType,
+    rollChargeUpgrade,
+    CHARGE_BALLS_PLAIN,
+    CHARGE_ACTUAL_PLAIN,
+    CHARGE_BALLS_UPGRADED,
+    CHARGE_ACTUAL_UPGRADED,
+    CHARGE_UPGRADE_DISPLAY_PERCENT,
+  };
+}
