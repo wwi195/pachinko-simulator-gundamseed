@@ -113,12 +113,19 @@ function createRushState() {
   };
 }
 
+// 階層(tier)ごとの当たりテーブルとロール関数の対応。table/rollを別々の三項演算子で
+// 選ぶと、片方だけ変更し忘れて食い違う事故が起こりうるため、1回のルックアップにまとめる。
+const TIER_HIT_CONFIG = {
+  climax: { table: CLIMAX_HIT_TYPES, roll: rollClimaxHitType },
+  rush:   { table: RUSH_HIT_TYPES,   roll: rollRushHitType },
+};
+
 function applyRushChance(rushState) {
   const result = spinRushChance();
 
   if (result === 'hit') {
-    const table = rushState.tier === 'climax' ? CLIMAX_HIT_TYPES : RUSH_HIT_TYPES;
-    const hitType = rushState.tier === 'climax' ? rollClimaxHitType() : rollRushHitType();
+    const { table, roll } = TIER_HIT_CONFIG[rushState.tier];
+    const hitType = roll();
     const info = table[hitType];
     const newState = {
       tier: info.nextTier,
@@ -130,7 +137,7 @@ function applyRushChance(rushState) {
   }
 
   const newState = { ...rushState, stRemaining: rushState.stRemaining - 1 };
-  if (newState.stRemaining <= 0) {
+  if (newState.stRemaining <= 0) { // <=は0ちょうどへの防御的な余裕（到達可能な状態では常に===0）
     return { rushState: newState, outcome: 'rush_end' };
   }
   return { rushState: newState, outcome: 'miss' };
