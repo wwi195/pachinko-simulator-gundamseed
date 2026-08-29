@@ -68,3 +68,86 @@ test('charge balls/actual constants are the 14/15 表示/実質 pair', () => {
 test('CHARGE_UPGRADE_DISPLAY_PERCENT is the published 0.1% share of 1/349.9', () => {
   assert.equal(logic.CHARGE_UPGRADE_DISPLAY_PERCENT, 0.1);
 });
+
+test('P_RUSH_CHANCE is 1/95.6 and RUSH_ST_COUNT is 130', () => {
+  assert.equal(logic.P_RUSH_CHANCE, 1 / 95.6);
+  assert.equal(logic.RUSH_ST_COUNT, 130);
+});
+
+test('spinRushChance returns hit when the draw beats P_RUSH_CHANCE, miss otherwise', () => {
+  assert.equal(withMockRandom([0], () => logic.spinRushChance()), 'hit');
+  assert.equal(withMockRandom([0.5], () => logic.spinRushChance()), 'miss');
+});
+
+test('CLIMAX_HIT_TYPES lists the 2 upper-tier outcomes with correct weight/balls/actual/nextTier', () => {
+  assert.deepEqual(logic.CLIMAX_HIT_TYPE_ORDER, ['big', 'mid']);
+  assert.deepEqual(logic.CLIMAX_HIT_TYPES.big, { weight: 0.51, balls: 4500, actual: 4200, nextTier: 'climax' });
+  assert.deepEqual(logic.CLIMAX_HIT_TYPES.mid, { weight: 0.49, balls: 3000, actual: 2800, nextTier: 'rush' });
+});
+
+test('RUSH_HIT_TYPES lists the 3 lower-tier outcomes with correct weight/balls/actual/nextTier', () => {
+  assert.deepEqual(logic.RUSH_HIT_TYPE_ORDER, ['big', 'mid', 'small']);
+  assert.deepEqual(logic.RUSH_HIT_TYPES.big,   { weight: 0.025, balls: 4500, actual: 4200, nextTier: 'climax' });
+  assert.deepEqual(logic.RUSH_HIT_TYPES.mid,   { weight: 0.47,  balls: 3000, actual: 2800, nextTier: 'climax' });
+  assert.deepEqual(logic.RUSH_HIT_TYPES.small, { weight: 0.505, balls: 1500, actual: 1400, nextTier: 'rush' });
+});
+
+test('rollClimaxHitType picks the type whose cumulative range contains the draw', () => {
+  assert.equal(withMockRandom([0],    () => logic.rollClimaxHitType()), 'big');
+  assert.equal(withMockRandom([0.6],  () => logic.rollClimaxHitType()), 'mid');
+});
+
+test('rollRushHitType picks the type whose cumulative range contains the draw', () => {
+  assert.equal(withMockRandom([0],    () => logic.rollRushHitType()), 'big');
+  assert.equal(withMockRandom([0.1],  () => logic.rollRushHitType()), 'mid');
+  assert.equal(withMockRandom([0.9],  () => logic.rollRushHitType()), 'small');
+});
+
+test('createRushState always starts fresh at tier climax with ST130 and zeroed counters', () => {
+  assert.deepEqual(logic.createRushState(), {
+    tier: 'climax',
+    stRemaining: 130,
+    totalHits: 0,
+    actualBalls: 0,
+  });
+});
+
+test('applyRushChance: a miss decrements stRemaining and keeps the same tier', () => {
+  const state = logic.createRushState();
+  const { rushState, outcome } = withMockRandom([0.9], () => logic.applyRushChance(state));
+  assert.equal(outcome, 'miss');
+  assert.deepEqual(rushState, { tier: 'climax', stRemaining: 129, totalHits: 0, actualBalls: 0 });
+});
+
+test('applyRushChance: a miss on the last ST spin ends the RUSH', () => {
+  const state = { tier: 'rush', stRemaining: 1, totalHits: 3, actualBalls: 9000 };
+  const { rushState, outcome } = withMockRandom([0.9], () => logic.applyRushChance(state));
+  assert.equal(outcome, 'rush_end');
+  assert.equal(rushState.stRemaining, 0);
+});
+
+test('applyRushChance: a climax-tier hit uses CLIMAX_HIT_TYPES and can keep or drop the tier', () => {
+  const state = { tier: 'climax', stRemaining: 40, totalHits: 2, actualBalls: 6000 };
+  // draws: [0]=spinRushChance hit, [0.6]=rollClimaxHitType->'mid' (3000表示/2800実質, nextTier 'rush')
+  const { rushState, outcome, hitType, balls, actual, nextTier } =
+    withMockRandom([0, 0.6], () => logic.applyRushChance(state));
+  assert.equal(outcome, 'hit');
+  assert.equal(hitType, 'mid');
+  assert.equal(balls, 3000);
+  assert.equal(actual, 2800);
+  assert.equal(nextTier, 'rush');
+  assert.deepEqual(rushState, { tier: 'rush', stRemaining: 130, totalHits: 3, actualBalls: 8800 });
+});
+
+test('applyRushChance: a rush(lower)-tier hit uses RUSH_HIT_TYPES and can promote back to climax', () => {
+  const state = { tier: 'rush', stRemaining: 12, totalHits: 5, actualBalls: 20000 };
+  // draws: [0]=spinRushChance hit, [0]=rollRushHitType->'big' (4500表示/4200実質, nextTier 'climax')
+  const { rushState, outcome, hitType, balls, actual, nextTier } =
+    withMockRandom([0, 0], () => logic.applyRushChance(state));
+  assert.equal(outcome, 'hit');
+  assert.equal(hitType, 'big');
+  assert.equal(balls, 4500);
+  assert.equal(actual, 4200);
+  assert.equal(nextTier, 'climax');
+  assert.deepEqual(rushState, { tier: 'climax', stRemaining: 130, totalHits: 6, actualBalls: 24200 });
+});
