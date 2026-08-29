@@ -151,3 +151,14 @@ test('applyRushChance: a rush(lower)-tier hit uses RUSH_HIT_TYPES and can promot
   assert.equal(nextTier, 'climax');
   assert.deepEqual(rushState, { tier: 'climax', stRemaining: 130, totalHits: 6, actualBalls: 24200 });
 });
+
+test('DAILY_SPIN_LIMIT is 2000 and BALL_TO_YEN is 4', () => {
+  assert.equal(logic.DAILY_SPIN_LIMIT, 2000);
+  assert.equal(logic.BALL_TO_YEN, 4);
+});
+
+test('ballsToYen floors fractional balls then converts at 4 yen/ball', () => {
+  assert.equal(logic.ballsToYen(1000), 4000);
+  assert.equal(logic.ballsToYen(250.7), 1000);
+  assert.equal(logic.ballsToYen(0), 0);
+});
