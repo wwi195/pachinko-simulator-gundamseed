@@ -349,3 +349,196 @@ function spinRateOptionsHtml() {
 function tenThousandYenSpins() {
   return game.spinRate * 10;
 }
+
+function buildScreen(state) {
+  switch (state) {
+
+    case 'normal_idle':
+      return `<div class="screen">
+        <button class="btn-start" onclick="handleStart()">START</button>
+        <p class="prob-hint">初当たり確率 1/${(1 / P_TOTAL).toFixed(1)}（図柄揃い＋SEEDチャージ昇格）</p>
+        <div class="spin-rate-block">
+          <span class="spin-rate-label">1000円あたりの回転数</span>
+          <select class="spin-rate-select" onchange="handleSpinRateChange(this.value)">
+            ${spinRateOptionsHtml()}
+          </select>
+        </div>
+        <div class="auto-spin-btns">
+          <div class="auto-spin-wrap">
+            <button class="btn-auto" onclick="autoSpin(${tenThousandYenSpins()})">${tenThousandYenSpins()}回転回す</button>
+            <p class="spin-cost-hint">約10,000円消費</p>
+          </div>
+        </div>
+        <button class="btn-taiten" onclick="handleTaiten()">退店する</button>
+      </div>`;
+
+    case 'lose_result':
+      return `<div class="screen">
+        <p class="result-main lose">はずれ</p>
+        <button class="btn-sub" onclick="backToNormal()" style="margin-top:8px;">続ける</button>
+      </div>`;
+
+    case 'hit_result': {
+      const p = game.pending;
+      if (p.source === 'zugar') {
+        const titleMap = { climax: 'FULLBURST RUSH CLIMAX', normal: '図柄揃い' };
+        const zugarPercent = ZUGAR_TYPES[p.typeKey].displayPercent;
+        return `<div class="screen">
+          <p class="result-main win">図柄揃い！</p>
+          <p class="prob-hint">当選確率 1/${(1 / P_TOTAL).toFixed(1)}の${zugarPercent}%</p>
+          <div class="vibun-box ${p.entersRush ? 'rush-box' : 'normal-box'}">
+            <p class="bonus-main ${p.entersRush ? 'premium' : 'standard'}">${titleMap[p.typeKey]}</p>
+            <p class="bonus-sub">＋${p.balls.toLocaleString()}球獲得</p>
+            ${p.entersRush ? '<p class="rush-announce">🔥 CLIMAX突入！</p>' : ''}
+          </div>
+          <button class="btn-action" onclick="handleHitContinue()">▶ ${p.entersRush ? 'CLIMAXへ' : '通常へ'}</button>
+        </div>`;
+      }
+      const chargeProbHint = p.upgraded
+        ? `当選確率 1/${(1 / P_TOTAL).toFixed(1)}の${CHARGE_UPGRADE_DISPLAY_PERCENT}%`
+        : `当選確率 1/${(1 / P_CHARGE).toFixed(1)}`;
+      return `<div class="screen">
+        <p class="result-main charge">SEEDチャージ！</p>
+        <p class="prob-hint">${chargeProbHint}</p>
+        <div class="vibun-box charge-box">
+          <p class="bonus-main charge">${p.upgraded ? 'CLIMAX直撃' : 'SEEDチャージ'}</p>
+          <p class="bonus-sub">＋${p.balls.toLocaleString()}球獲得</p>
+          ${p.upgraded ? '<p class="rush-announce">🔥 CLIMAX突入！</p>' : ''}
+        </div>
+        <button class="btn-action" onclick="handleHitContinue()">▶ ${p.entersRush ? 'CLIMAXへ' : '通常へ'}</button>
+      </div>`;
+    }
+
+    case 'rush_idle': {
+      const chainCount = game.rush.totalHits + 1; // 初当たり含む連チャン数
+      const totalBalls = game.rushEntryBalls + game.rush.actualBalls; // 初当たり含む総獲得出玉（実質）
+      const isClimax = game.rush.tier === 'climax';
+      return `<div class="screen">
+        <p class="chain-label">${chainCount}連チャン中</p>
+        <p class="rush-title ${isClimax ? 'climax' : ''}">${isClimax ? 'FULLBURST RUSH CLIMAX' : 'FULLBURST RUSH'}</p>
+        <p class="rush-total-balls">総獲得出玉 ${totalBalls.toLocaleString()}球</p>
+        <p class="rush-sub">ST残り <span>${game.rush.stRemaining}</span> 回</p>
+        <div class="rush-spin-btns">
+          <button class="btn-rush-spin" onclick="handleRushSpin()">1回転</button>
+          <button class="btn-rush-spin" onclick="handleRushSpin10()">10回転</button>
+          <button class="btn-rush-spin skip" onclick="handleRushSkip()">スキップ</button>
+        </div>
+        <p class="prob-hint">当選確率 1/95.6</p>
+        <button class="btn-taiten" onclick="handleTaiten()">退店する</button>
+      </div>`;
+    }
+
+    case 'rush_hit_result': {
+      const p = game.pending;
+      const labelMap = { big: '4500個', mid: '3000個', small: '1500個' };
+      const tierLabel = p.nextTier === 'climax' ? 'FULLBURST RUSH CLIMAXへ' : 'FULLBURST RUSHへ';
+      return `<div class="screen">
+        <p class="result-sub">${p.spinsThisCycle}回転で当選</p>
+        <div class="vibun-box rush-box">
+          <p class="bonus-main standard">${labelMap[p.hitType]}</p>
+          <p class="bonus-sub">＋${p.balls.toLocaleString()}球獲得</p>
+          <p class="tier-announce">▶ ${tierLabel}</p>
+        </div>
+        <button class="btn-action" onclick="handleRushHitContinue()">▶ 継続へ</button>
+      </div>`;
+    }
+
+    case 'rush_result': {
+      const h = game.rushSessionHitCounts;
+      const chainCount = game.rush.totalHits + 1; // 初当たり含む連チャン数
+      const totalBalls = game.rushEntryBalls + game.rush.actualBalls; // 初当たり含む総獲得出玉（実質）
+      const lines = [];
+      if (h.big   > 0) lines.push(`<div class="result-row"><span class="rr-label">4500個</span><span class="rr-val">×${h.big}回</span></div>`);
+      if (h.mid   > 0) lines.push(`<div class="result-row"><span class="rr-label">3000個</span><span class="rr-val">×${h.mid}回</span></div>`);
+      if (h.small > 0) lines.push(`<div class="result-row"><span class="rr-label">1500個</span><span class="rr-val">×${h.small}回</span></div>`);
+      if (lines.length === 0) lines.push(`<p style="color:#555; font-size:13px;">大当たりなし</p>`);
+      return `<div class="screen">
+        <p class="rush-result-title">RUSH リザルト</p>
+        <div class="rush-result-box">
+          <div class="result-row highlight">
+            <span class="rr-label">連チャン数（初当たり含む）</span>
+            <span class="rr-val gold">${chainCount}連</span>
+          </div>
+          <div class="result-row">
+            <span class="rr-label">獲得出玉（初当たり含む）</span>
+            <span class="rr-val gold">${totalBalls.toLocaleString()}球</span>
+          </div>
+          <hr class="result-hr">
+          <p class="rr-section">ボーナス内訳</p>
+          ${lines.join('')}
+        </div>
+        <button class="btn-action" onclick="handleRushResultEnd()" style="margin-top:16px;">▶ 通常へ戻る</button>
+      </div>`;
+    }
+
+    case 'eigyo_alert':
+      return `<div class="screen">
+        <p style="font-size:22px; font-weight:bold; color:#1e6fd9; text-align:center; line-height:1.6;">
+          本日の営業時間が終了しました
+        </p>
+        <p style="font-size:16px; color:#666; text-align:center;">翌日も打ちますか？</p>
+        <div style="display:flex; gap:16px; margin-top:8px;">
+          <button class="btn-action" style="flex:1;" onclick="handleEigyoHai()">はい</button>
+          <button class="btn-action secondary" style="flex:1;" onclick="handleEigyoIie()">いいえ</button>
+        </div>
+      </div>`;
+
+    case 'taiten_result': {
+      const mochi    = Math.floor(game.mochiDama);
+      const mochiYen = mochi * 4;
+      const shuushi  = game.bankedYen + mochiYen - game.toushi;
+      const shuushiColor = shuushi >= 0 ? '#2e9e5b' : '#cc6666';
+      const shuushiSign  = shuushi >= 0 ? '＋' : '';
+      const zugarTotal  = game.zugarCounts.climax + game.zugarCounts.normal;
+      const chargeTotal = game.chargeCounts.upgraded + game.chargeCounts.plain;
+      return `<div class="screen">
+        <p style="font-size:24px; font-weight:bold; color:#666;">退店します（${game.dayNumber}日目）</p>
+        <div class="rush-result-box" style="max-width:320px;">
+          <p class="rr-section" style="margin-bottom:8px;">収支発表</p>
+          <div class="result-row">
+            <span class="rr-label">総回転数</span>
+            <span class="rr-val">${game.totalSpins.toLocaleString()}回</span>
+          </div>
+          <div class="result-row">
+            <span class="rr-label">投資金額</span>
+            <span class="rr-val" style="color:#cc6666;">${game.toushi.toLocaleString()}円</span>
+          </div>
+          <div class="result-row">
+            <span class="rr-label">持ち球換算</span>
+            <span class="rr-val">${mochiYen.toLocaleString()}円</span>
+          </div>
+          <div class="result-row">
+            <span class="rr-label">繰越換金額</span>
+            <span class="rr-val">${game.bankedYen.toLocaleString()}円</span>
+          </div>
+          <hr class="result-hr">
+          <div class="result-row highlight">
+            <span class="rr-label" style="font-weight:bold;">収支</span>
+            <span class="rr-val" style="color:${shuushiColor}; font-size:22px;">
+              ${shuushiSign}${shuushi.toLocaleString()}円
+            </span>
+          </div>
+          <hr class="result-hr">
+          <div class="result-row">
+            <span class="rr-label">図柄揃い</span>
+            <span class="rr-val">${zugarTotal}回</span>
+          </div>
+          <div class="result-row">
+            <span class="rr-label">SEEDチャージ</span>
+            <span class="rr-val">${chargeTotal}回</span>
+          </div>
+          <div class="result-row">
+            <span class="rr-label">RUSH中当たり</span>
+            <span class="rr-val">${game.totalRushHits}回</span>
+          </div>
+        </div>
+        <button class="btn-action" onclick="resetGame()" style="margin-top:8px;">▶ 最初の画面に戻る</button>
+      </div>`;
+    }
+
+    default:
+      return `<div class="screen"><p>...</p></div>`;
+  }
+}
+
+render();
