@@ -12,7 +12,8 @@ function calcSpinCost(spinRate) {
 
 const P_ZUGAR = 1 / 399.9;
 // 実機公表値そのもの（表示用の参考値）。図柄揃い+SEEDチャージ昇格を含む「初当たり」
-// 全体の確率。スピン判定には使わない。
+// 全体の確率。spinNormal()内でrと直接比較することはない（P_CHARGEの逆算とCHARGE_UPGRADE_RATEの
+// 算出にのみ使う）。
 const P_TOTAL = 1 / 349.9;
 const P_CHARGE = P_TOTAL - P_ZUGAR;
 const CHARGE_UPGRADE_RATE = (0.001 * P_TOTAL) / P_CHARGE;
@@ -25,8 +26,10 @@ function spinNormal() {
 }
 
 // balls=表示出玉（画面表示用）、actual=実質獲得出玉（収支計上用、表示出玉の14/15）。
-// weight=実装上のスピン判定に使う確率（合計1.0）。displayPercent=実機公表値そのもの
-// （51.6/48.3、合計99.9のまま。画面表示用、正規化しない）。
+// weight=実装上のスピン判定に使う確率（合計1.0になるよう意図的に丸めた値。
+// displayPercentから計算しているわけではない）。displayPercent=実機公表値そのもの
+// （51.6/48.3、合計99.9のまま。画面表示用、正規化しない）。displayPercentを修正する際は
+// weightも合わせて見直すこと。
 const ZUGAR_TYPES = {
   climax: { weight: 0.516, balls: 1500, actual: 1400, entersRush: true,  displayPercent: 51.6 },
   normal: { weight: 0.484, balls: 1500, actual: 1400, entersRush: false, displayPercent: 48.3 },
