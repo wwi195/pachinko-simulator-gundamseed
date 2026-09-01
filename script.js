@@ -81,9 +81,10 @@ function runNormalSpin() {
     const info = ZUGAR_TYPES[typeKey];
     game.zugarCounts[typeKey]++;
     addBalls(info.actual); // 収支には実質獲得出玉を計上
+    const spinsThisHit = game.currentSpins;
     game.currentSpins = 0;
     game.lastHitSpins = game.totalSpins;
-    game.pending = { source: 'zugar', typeKey, balls: info.balls, actual: info.actual, entersRush: info.entersRush };
+    game.pending = { source: 'zugar', typeKey, balls: info.balls, actual: info.actual, entersRush: info.entersRush, spinsThisHit };
     addLog(`図柄揃い！ ＋${info.balls}球`, 'win'); // 表示出玉は今まで通り
     setState('hit_result');
     return true;
@@ -356,7 +357,7 @@ function buildScreen(state) {
     case 'normal_idle':
       return `<div class="screen">
         <button class="btn-start" onclick="handleStart()">START</button>
-        <p class="prob-hint">初当たり確率 1/${(1 / P_TOTAL).toFixed(1)}（図柄揃い＋SEEDチャージ昇格）</p>
+        <p class="prob-hint">図柄揃い確率 1/${(1 / P_ZUGAR).toFixed(1)}</p>
         <div class="spin-rate-block">
           <span class="spin-rate-label">1000円あたりの回転数</span>
           <select class="spin-rate-select" onchange="handleSpinRateChange(this.value)">
@@ -382,10 +383,14 @@ function buildScreen(state) {
       const p = game.pending;
       if (p.source === 'zugar') {
         const titleMap = { climax: 'FULLBURST RUSH CLIMAX', normal: '図柄揃い' };
-        const zugarPercent = ZUGAR_TYPES[p.typeKey].displayPercent;
+        // displayPercent(51.6/48.3)は実機公表値＝初当たり全体(1/349.9)に対する割合なので、
+        // 図柄揃い単体(1/399.9)ベースの内訳%に直すため、図柄揃い内の合計に対する比率に正規化する。
+        const zugarDisplayTotal = ZUGAR_TYPE_ORDER.reduce((sum, k) => sum + ZUGAR_TYPES[k].displayPercent, 0);
+        const zugarPercent = (ZUGAR_TYPES[p.typeKey].displayPercent / zugarDisplayTotal * 100).toFixed(1);
         return `<div class="screen">
           <p class="result-main win">図柄揃い！</p>
-          <p class="prob-hint">当選確率 1/${(1 / P_TOTAL).toFixed(1)}の${zugarPercent}%</p>
+          <p class="result-sub">${p.spinsThisHit}回転で当選</p>
+          <p class="prob-hint">当選確率 1/${(1 / P_ZUGAR).toFixed(1)}の${zugarPercent}%</p>
           <div class="vibun-box ${p.entersRush ? 'rush-box' : 'normal-box'}">
             <p class="bonus-main ${p.entersRush ? 'premium' : 'standard'}">${titleMap[p.typeKey]}</p>
             <p class="bonus-sub">＋${p.balls.toLocaleString()}球獲得</p>
@@ -394,9 +399,7 @@ function buildScreen(state) {
           <button class="btn-action" onclick="handleHitContinue()">▶ ${p.entersRush ? 'CLIMAXへ' : '通常へ'}</button>
         </div>`;
       }
-      const chargeProbHint = p.upgraded
-        ? `当選確率 1/${(1 / P_TOTAL).toFixed(1)}の${CHARGE_UPGRADE_DISPLAY_PERCENT}%`
-        : `当選確率 1/${(1 / P_CHARGE).toFixed(1)}`;
+      const chargeProbHint = `当選確率 1/${(1 / P_CHARGE).toFixed(1)}`;
       return `<div class="screen">
         <p class="result-main charge">SEEDチャージ！</p>
         <p class="prob-hint">${chargeProbHint}</p>
@@ -423,7 +426,7 @@ function buildScreen(state) {
           <button class="btn-rush-spin" onclick="handleRushSpin10()">10回転</button>
           <button class="btn-rush-spin skip" onclick="handleRushSkip()">スキップ</button>
         </div>
-        <p class="prob-hint">当選確率 1/95.6</p>
+        <p class="prob-hint">当選確率 1/95.6（継続率 約${(RUSH_CONTINUE_RATE * 100).toFixed(1)}%）</p>
         <button class="btn-taiten" onclick="handleTaiten()">退店する</button>
       </div>`;
     }

@@ -66,6 +66,8 @@ const CHARGE_UPGRADE_DISPLAY_PERCENT = 0.1;
 
 const P_RUSH_CHANCE = 1 / 95.6;
 const RUSH_ST_COUNT = 130;
+// ST130回転のうち1回でも当選する確率（表示用）。理論値およそ74.5%。
+const RUSH_CONTINUE_RATE = 1 - Math.pow(1 - P_RUSH_CHANCE, RUSH_ST_COUNT);
 
 function spinRushChance() {
   return Math.random() < P_RUSH_CHANCE ? 'hit' : 'miss';
@@ -173,6 +175,7 @@ if (typeof module !== 'undefined' && module.exports) {
     CHARGE_UPGRADE_DISPLAY_PERCENT,
     P_RUSH_CHANCE,
     RUSH_ST_COUNT,
+    RUSH_CONTINUE_RATE,
     spinRushChance,
     CLIMAX_HIT_TYPES,
     CLIMAX_HIT_TYPE_ORDER,
