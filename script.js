@@ -24,6 +24,8 @@ const game = {
   rush: null,
   pending: {},
   eigyoAlertShown: false,
+  hitHistory: [],     // 大当たり履歴 [{games, kind, chain}]（新しい順。chain=null はRUSH結果待ち）
+  lastAnyHitTotal: 0, // 直前の大当たり（図柄揃い・SEEDチャージ）時点の総回転数
   log: [],
 };
 
@@ -85,6 +87,7 @@ function runNormalSpin() {
     game.currentSpins = 0;
     game.lastHitSpins = game.totalSpins;
     game.pending = { source: 'zugar', typeKey, balls: info.balls, actual: info.actual, entersRush: info.entersRush, spinsThisHit };
+    recordHit('zugar', info.entersRush);
     addLog(`図柄揃い！ ＋${info.balls}球`, 'win'); // 表示出玉は今まで通り
     setState('hit_result');
     return true;
@@ -97,6 +100,7 @@ function runNormalSpin() {
     game.chargeCounts[upgraded ? 'upgraded' : 'plain']++;
     addBalls(actual); // 収支には実質獲得出玉を計上
     game.pending = { source: 'charge', upgraded, balls, actual, entersRush: upgraded };
+    recordHit('charge', upgraded);
     addLog(`SEEDチャージ！ ＋${balls}球${upgraded ? '（CLIMAX直撃）' : ''}`, 'charge'); // 表示出玉は今まで通り
     setState('hit_result');
     return true;
@@ -135,6 +139,42 @@ function handleHitContinue() {
   }
 }
 
+// ---- 大当たり履歴グラフ ----
+function recordHit(kind, entersRush) {
+  const games = game.totalSpins - game.lastAnyHitTotal;
+  game.lastAnyHitTotal = game.totalSpins;
+  game.hitHistory.unshift({ games, kind, chain: entersRush ? null : 0 });
+}
+
+const HIST_BLOCK = 100;
+const HIST_MAX_BLOCKS = 7;
+function renderHitGraph() {
+  const el = document.getElementById('hist-cols');
+  if (!el) return;
+  const nowGames = game.totalSpins - game.lastAnyHitTotal;
+  const col = (cls, games, label, idx) => {
+    const blocks = Math.min(HIST_MAX_BLOCKS, Math.max(1, Math.ceil(games / HIST_BLOCK)));
+    const more = games >= HIST_BLOCK * HIST_MAX_BLOCKS ? '<div class="hist-more">▲</div>' : '';
+    return `<div class="hist-col ${cls}">
+      <div class="hist-g">${games}</div>${more}
+      ${'<div class="hist-block"></div>'.repeat(blocks)}
+      <div class="hist-type">${label}</div>
+      <div class="hist-idx">${idx}</div>
+    </div>`;
+  };
+  let html = col('now', nowGames, '現在', '');
+  game.hitHistory.forEach((h, i) => {
+    let cls, label;
+    if (h.chain === null) { cls = 'pending'; label = '…'; }
+    else if (h.chain >= 1) { cls = h.chain >= 10 ? 'big-chain' : 'rush'; label = `${h.chain}連`; }
+    else if (h.kind === 'charge') { cls = 'charge'; label = 'チャージ'; }
+    else { cls = 'zugar'; label = '図柄'; }
+    html += col(cls, h.games, label, i + 1);
+  });
+  if (game.hitHistory.length === 0) html += '<div class="hist-empty">まだ大当たりがありません</div>';
+  el.innerHTML = html;
+}
+
 function backToNormal() {
   game.mode = 'normal';
   setState('normal_idle');
@@ -155,6 +195,8 @@ function runRushSpin() {
   }
 
   if (outcome === 'rush_end') {
+    const last = game.hitHistory[0];
+    if (last && last.chain === null) last.chain = game.rush.totalHits + 1; // 初当たり含む連チャン数
     addLog('RUSH終了 → リザルトへ');
     setState('rush_result');
     return true;
@@ -254,6 +296,8 @@ function resetGame() {
   game.rush            = null;
   game.pending         = {};
   game.eigyoAlertShown = false;
+  game.hitHistory      = [];
+  game.lastAnyHitTotal = 0;
   game.log             = [];
   render();
 }
@@ -270,6 +314,7 @@ function render() {
   renderModeBadge();
   renderMainScreen();
   renderRushStats();
+  renderHitGraph();
 }
 
 function renderHeader() {

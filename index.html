@@ -100,6 +100,15 @@
       <div id="log-list"></div>
     </div>
 
+    <!-- 大当たり履歴グラフ：図柄揃い・SEEDチャージすべて。1ブロック=100回転、700回転以上は▲。左が新しく、横スクロールで過去へ -->
+    <div id="hist-area">
+      <div class="hist-title"><span>大当たり履歴（1ブロック=100回転）</span><span>← 新しい ｜ 過去 →</span></div>
+      <div class="hist-body">
+        <div class="hist-axis"><span>0</span><span>100</span><span>200</span><span>300</span><span>400</span><span>500</span><span>600</span><span>700</span></div>
+        <div class="hist-scroll"><div class="hist-cols" id="hist-cols"></div></div>
+      </div>
+    </div>
+
   </div>
   <script src="logic.js"></script>
   <script src="script.js"></script>
