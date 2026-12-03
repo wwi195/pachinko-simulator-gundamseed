@@ -49,6 +49,7 @@ function consumeSpinCost() {
     game.mochiDama = units * 250 - shortfall;
   }
   recordSlump();
+  Complete.update();
 }
 
 function addBalls(n) {
@@ -260,6 +261,8 @@ function handleRushResultEnd() {
 // ---- 営業終了・日またぎ・退店 ----
 
 function continueNextDay() {
+  // 日またぎで持ち玉を精算しても差玉の通算は続ける
+  game.completeCarry = (game.completeCarry || 0) + game.mochiDama;
   game.bankedYen += ballsToYen(game.mochiDama);
   game.mochiDama = 0;
   game.dayNumber++;
@@ -284,6 +287,7 @@ function handleTaiten() {
 }
 
 function resetGame() {
+  Complete.reset(); game.completeCarry = 0;
   game.state           = 'normal_idle';
   game.mode            = 'normal';
   game.spinRate        = DEFAULT_SPIN_RATE;
@@ -392,6 +396,7 @@ function render() {
   renderRushStats();
   renderHitGraph();
   renderSlumpGraph();
+  Complete.update();
 }
 
 function renderHeader() {
@@ -709,3 +714,9 @@ function runFastSkip(o) {
   };
   requestAnimationFrame(tick);
 }
+
+// コンプリート機能：差玉（実質）= 持ち玉 − 投資した玉（日またぎで精算した玉も含む）
+Complete.setup({
+  getDiff: () => game.mochiDama - game.toushi / 4 + (game.completeCarry || 0),
+  onRestart: () => resetGame(),
+});
